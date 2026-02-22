@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  user-service:
+    build: .
+    container_name: user-service
+    ports:
+      - "4001:4001"
+    environment:
+      - NODE_ENV=development
+      - PORT=4001
+      - MONGODB_URL=mongodb://mongo:27017/user-service
+      - REDIS_URL=redis://redis:6379/0
+      - CONSUL_HOST=consul
+      - CONSUL_PORT=8500
+      - JWT_SECRET=dev-secret-key
+    depends_on:
+      - mongo
+      - redis
+      - consul
+    networks:
+      - user-service-network
+
+  mongo:
+    image: mongo:6.0
+    container_name: user-service-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - user-service-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: user-service-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - user-service-network
+
+  consul:
+    image: hashicorp/consul:1.15
+    container_name: user-service-consul
+    ports:
+      - "8500:8500"
+    command: "agent -dev -client=0.0.0.0"
+    networks:
+      - user-service-network
+
+volumes:
+  mongo_data:
+
+
+networks:
+  user-service-network:
+    driver: bridge

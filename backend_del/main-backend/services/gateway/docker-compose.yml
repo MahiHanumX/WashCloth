@@ -1,0 +1,93 @@
+version: '3.8'
+
+services:
+  gateway:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - REDIS_HOST=redis
+      - CONSUL_HOST=consul
+      - RABBITMQ_URL=amqp://rabbitmq
+      - JWT_SECRET=dev_secret
+      - MONGODB_URL=mongodb://mongodb:27017/gateway
+    depends_on:
+      - redis
+      - consul
+      - rabbitmq
+      - mongodb
+
+  user-service:
+    build: ../user-service
+    ports:
+      - "4001:4001"
+    environment:
+      - PORT=4001
+      - MONGODB_URL=mongodb://mongodb:27017/user-service
+      - JWT_SECRET=dev_secret
+    depends_on:
+      - mongodb
+
+  order-service:
+    build: ../order-service
+    ports:
+      - "4002:4002"
+    environment:
+      - PORT=4002
+      - MONGODB_URL=mongodb://mongodb:27017/order-service
+      - JWT_SECRET=dev_secret
+    depends_on:
+      - mongodb
+
+  payment-service:
+    build: ../payment-service
+    ports:
+      - "4003:4003"
+    environment:
+      - PORT=4003
+      - MONGODB_URL=mongodb://mongodb:27017/payment-service
+      - JWT_SECRET=dev_secret
+    depends_on:
+      - mongodb
+
+  partner-service:
+    build: ../partner-service
+    ports:
+      - "4004:4004"
+    environment:
+      - PORT=4004
+      - MONGODB_URL=mongodb://mongodb:27017/partner-service
+      - JWT_SECRET=dev_secret
+      - REDIS_HOST=redis
+      - CONSUL_HOST=consul
+    depends_on:
+      - mongodb
+      - redis
+      - consul
+
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+
+  consul:
+    image: hashicorp/consul
+    ports:
+      - "8500:8500"
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  mongodb:
+    image: mongo:latest
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+
+volumes:
+  mongodb_data:

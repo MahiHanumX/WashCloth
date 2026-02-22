@@ -1,0 +1,116 @@
+version: '3.8'
+
+services:
+  gateway:
+    build:
+      context: ./services/gateway
+      dockerfile: Dockerfile
+    container_name: gateway
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-key}
+      CORS_ORIGIN: http://localhost:3000
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
+      USER_SERVICE_URL: http://user-service:4001/graphql
+      ORDER_SERVICE_URL: http://order-service:4002/graphql
+    depends_on:
+      - consul
+      - redis
+    networks:
+      - backend-network
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.53
+    container_name: jaeger
+    ports:
+      - "16686:16686" # UI
+      - "4318:4318" # OTLP over HTTP
+    networks:
+      - backend-network
+
+  user-service:
+    build:
+      context: ./services/user-service
+      dockerfile: Dockerfile
+    container_name: user-service
+    environment:
+      NODE_ENV: development
+      PORT: 4001
+      MONGODB_URL: mongodb://mongo:27017/user-service
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-key}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
+    depends_on:
+      - mongo
+      - redis
+    networks:
+      - backend-network
+    healthcheck:
+      test: [ "CMD", "node", "-e", "require('http').get('http://localhost:4001/health', (r) => {if (r.statusCode !== 200) throw new Error(r.statusCode)})" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  order-service:
+    build:
+      context: ./services/order-service
+      dockerfile: Dockerfile
+    container_name: order-service
+    environment:
+      NODE_ENV: development
+      PORT: 4002
+      MONGODB_URL: mongodb://mongo:27017/order-service
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
+      SERVICE_HOST: order-service
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-key}
+    depends_on:
+      - mongo
+      - redis
+    networks:
+      - backend-network
+
+  mongo:
+    image: mongo:6.0
+    container_name: mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - backend-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    networks:
+      - backend-network
+
+  consul:
+    image: hashicorp/consul:1.15
+    container_name: consul
+    ports:
+      - "8500:8500"
+    command: "agent -dev -client=0.0.0.0"
+    networks:
+      - backend-network
+
+volumes:
+  mongo_data:
+
+
+networks:
+  backend-network:
+    driver: bridge
